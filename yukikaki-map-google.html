@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>うちの実家、雪は大丈夫？（Google Maps版）</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:#eef4fb;color:#22384f;}
+  .bar{background:#fff;padding:10px 14px;box-shadow:0 2px 8px #0003;position:relative;z-index:500;}
+  .bar h1{font-size:16px;color:#1b2f54;}
+  .bar .sub{font-size:11px;color:#6b7f97;margin-top:2px;}
+  .setup{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .setup input[type=text]{border:1px solid #cdd9e8;border-radius:8px;padding:6px 9px;font-size:13px;}
+  #addr{width:220px;}
+  .setup label{font-size:12px;color:#45596f;}
+  #map{height:42vh;width:100%;background:#dde6f0;}
+  .keymsg{padding:24px;font-size:14px;line-height:1.8;color:#1b2f54;}
+  .keymsg code{background:#eef1f5;padding:2px 6px;border-radius:5px;font-size:13px;}
+
+  .panel{padding:12px 14px 18px;}
+  .me{border-radius:18px;padding:18px;text-align:center;box-shadow:0 6px 18px #0002;margin-bottom:12px;transition:.3s;}
+  .me .who{font-size:13px;opacity:.8;}
+  .me .emoji{font-size:42px;line-height:1.1;margin:4px 0;}
+  .me .head{font-size:20px;font-weight:800;}
+  .me .msg{font-size:14px;margin-top:6px;line-height:1.55;}
+  .me .act{margin-top:12px;display:flex;gap:8px;justify-content:center;}
+  .me .act button{border:none;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;}
+  .b-call{background:#06c755;color:#fff;} .b-pro{background:#2f7fd0;color:#fff;}
+  .g{background:#e9f6ee;color:#2a7d54;} .b{background:#e7f0fb;color:#2f7fd0;}
+  .o{background:#fcefdc;color:#c47a1e;} .r{background:#fbe7e6;color:#c0392b;}
+  .facts{display:flex;justify-content:space-around;background:#fff;border-radius:12px;padding:10px;text-align:center;margin-bottom:12px;}
+  .facts .big{font-size:18px;font-weight:800;color:#1b2f54;} .facts .lbl{font-size:11px;color:#6b7f97;}
+  .dateline{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+  .dateline .date{font-size:16px;font-weight:800;color:#1b2f54;min-width:88px;}
+  .play{border:none;background:#1b2f54;color:#fff;font-weight:800;border-radius:9px;padding:8px 13px;cursor:pointer;}
+  input[type=range]{flex:1;}
+  .worst{font-size:12px;color:#a23;margin-top:8px;min-height:16px;}
+  .crit{font-size:10.5px;color:#9aaabf;line-height:1.5;margin-top:8px;}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>🏠 うちの実家、雪は大丈夫？（Google Maps版）</h1>
+    <div class="sub">2025年2月の実データでシミュレーション（福井市＝実測／他＝地形係数で推定）</div>
+    <div class="setup">
+      <input type="text" id="addr" placeholder="🔍 実家の住所で検索（例：福井県大野市…）">
+      <label>呼び名 <input type="text" id="nick" value="実家" maxlength="6" style="width:90px"></label>
+      <label><input type="checkbox" id="elderly" checked> 高齢の家族がいる</label>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="panel">
+    <div class="me g" id="meCard">
+      <div class="who" id="meWho">住所検索 or 地図タップで実家を置いてください</div>
+      <div class="emoji" id="meEmoji">📍</div>
+      <div class="head" id="meHead">実家の場所を選ぶ</div>
+      <div class="msg" id="meMsg">上の検索窓に住所を入れるか、地図をタップ。</div>
+      <div class="act" id="meAct"></div>
+    </div>
+    <div class="facts">
+      <div><div class="big" id="fSnow">—</div><div class="lbl">積雪</div></div>
+      <div><div class="big" id="fMelt">—</div><div class="lbl">融雪(前日比)</div></div>
+      <div><div class="big" id="fScore">—</div><div class="lbl">危険スコア</div></div>
+    </div>
+    <div class="dateline">
+      <button class="play" id="play">▶ 冬を再生</button>
+      <span class="date" id="dateLbl">2月1日</span>
+      <input type="range" id="day" min="1" max="28" value="1">
+    </div>
+    <div class="worst" id="worst"></div>
+    <div class="crit">危険の基準：当日の積雪＋前日比の融雪量（気温上昇で屋根雪が緩む）＋高齢化。出典：気象庁 過去データ／内閣府・消防庁。</div>
+  </div>
+
+<script>
+  // ★★★ ここに取得したGoogle Maps APIキーを貼ってください ★★★
+  const GMAPS_KEY = "PASTE_YOUR_KEY_HERE";
+
+  // ===== 実データ・地域・計算（地理院版と同じロジック） =====
+  const SNOW_FUKUI = {1:0,2:0,3:0,4:17,5:30,6:35,7:43,8:51,9:51,10:52,11:41,12:36,
+    13:31,14:29,15:26,16:22,17:16,18:19,19:29,20:35,21:36,22:39,23:39,24:46,25:36,26:30,27:27,28:22};
+  const AREAS = [
+    {name:"福井市",lat:36.064,lon:136.220,age:29,factor:1.0},
+    {name:"大野市",lat:35.980,lon:136.487,age:37,factor:1.7},
+    {name:"勝山市",lat:36.060,lon:136.501,age:37,factor:1.6},
+    {name:"池田町",lat:35.918,lon:136.362,age:46,factor:1.7},
+    {name:"南越前町",lat:35.743,lon:136.208,age:40,factor:1.8},
+    {name:"越前市",lat:35.903,lon:136.169,age:31,factor:1.1},
+    {name:"敦賀市",lat:35.645,lon:136.066,age:31,factor:0.4},
+    {name:"小浜市",lat:35.496,lon:135.747,age:34,factor:0.4},
+  ];
+  const snowAt=(f,d)=>Math.round((SNOW_FUKUI[d]||0)*f);
+  const meltAt=(f,d)=>Math.max(0,snowAt(f,d-1)-snowAt(f,d));
+  function score(a,d,eld){
+    const depthS=Math.min(1,snowAt(a.factor,d)/60), thawS=Math.min(1,meltAt(a.factor,d)/15),
+      ageS=Math.min(1,Math.max(0,(a.age-25)/25));
+    let s=(0.35*depthS+0.40*thawS+0.25*ageS)*100;
+    if(eld&&snowAt(a.factor,d)>=20) s+=10;
+    return Math.round(Math.min(100,s));
+  }
+  const levelOf=s=>s>=70?3:s>=50?2:s>=25?1:0;
+  const COLORS=['#3a9d6a','#e0c020','#e08a2b','#d9534f'];
+  const nearest=(lat,lon)=>AREAS.reduce((b,a)=>{const dd=(a.lat-lat)**2+(a.lon-lon)**2;return dd<b.dd?{a,dd}:b;},{dd:1e9}).a;
+  const nick=()=>document.getElementById('nick').value.trim()||"実家";
+  const isEld=()=>document.getElementById('elderly').checked;
+
+  let map, homeMarker, home=null;
+
+  // Google Maps 読み込み（キー未設定なら案内を出す）
+  function boot(){
+    if(GMAPS_KEY.startsWith("PASTE")){
+      document.getElementById('map').innerHTML =
+        `<div class="keymsg">🔑 <b>Google Maps APIキーが未設定です。</b><br><br>`+
+        `このファイルの <code>const GMAPS_KEY = "..."</code> に、取得したキーを貼って保存し、再読み込みしてください。<br><br>`+
+        `キーの取り方はチャットの手順を参照。無料枠（地図 月約1万回）で十分です。</div>`;
+      return;
+    }
+    const s=document.createElement('script');
+    s.src=`https://maps.googleapis.com/maps/api/js?key=${GMAPS_KEY}&libraries=places&callback=initMap`;
+    s.async=true; s.defer=true;
+    s.onerror=()=>{document.getElementById('map').innerHTML='<div class="keymsg">⚠ Google Mapsの読み込みに失敗。キーやAPI有効化・制限設定を確認してください。</div>';};
+    document.head.appendChild(s);
+  }
+
+  window.initMap = function(){
+    map = new google.maps.Map(document.getElementById('map'), {
+      center:{lat:35.98,lng:136.49}, zoom:11, mapTypeId:'hybrid', // 航空写真＋ラベル
+      streetViewControl:false, fullscreenControl:false,
+    });
+    map.addListener('click', e=>placeHome(e.latLng.lat(), e.latLng.lng()));
+
+    // 住所検索（Places）
+    const ac = new google.maps.places.Autocomplete(document.getElementById('addr'),
+      {componentRestrictions:{country:'jp'}, fields:['geometry']});
+    ac.addListener('place_changed', ()=>{
+      const p=ac.getPlace();
+      if(p.geometry){ const l=p.geometry.location; map.panTo(l); map.setZoom(15); placeHome(l.lat(), l.lng()); }
+    });
+  };
+
+  function placeHome(lat,lon){
+    home={lat,lon,area:nearest(lat,lon)};
+    if(!homeMarker){ homeMarker=new google.maps.Marker({map, position:{lat,lng:lon}}); }
+    else homeMarker.setPosition({lat,lng:lon});
+    draw(Number(document.getElementById('day').value));
+  }
+
+  function draw(day){
+    document.getElementById('dateLbl').textContent=`2月${day}日`;
+    if(!home) return;
+    const snow=snowAt(home.area.factor,day), melt=meltAt(home.area.factor,day),
+      sc=score(home.area,day,isEld()), lv=levelOf(sc);
+    document.getElementById('fSnow').textContent=snow>0?snow+'cm':'なし';
+    document.getElementById('fMelt').textContent=melt>0?melt+'cm':'—';
+    document.getElementById('fScore').textContent=sc;
+    if(homeMarker) homeMarker.setIcon({
+      path:google.maps.SymbolPath.CIRCLE, scale:9+snow/5,
+      fillColor:COLORS[lv], fillOpacity:.9, strokeColor:'#fff', strokeWeight:2});
+
+    document.getElementById('meWho').textContent=`${nick()}（${home.area.name}の近く）`;
+    const callBtn=`<button class="b-call">📞 ${nick()}に電話</button>`, proBtn=`<button class="b-pro">🧑‍🔧 業者を手配</button>`;
+    let cls,emoji,head,msg,acts="";
+    if(lv>=3){cls='r';emoji='🛑';head='きょうは危険';msg=`${nick()}が屋根に上がりやすい日。${melt>=8?'雪が緩んで滑落の危険。':''}電話して止めて、応援を。`;acts=callBtn+proBtn;}
+    else if(lv===2){cls='o';emoji='⚠';head='警戒';msg=`屋根は避けて。${nick()}に無理しないよう一声を。`;acts=callBtn+proBtn;}
+    else if(snow>=30){cls='o';emoji='🧹';head='しっかり雪かき';msg=`玄関〜道路・車まわりを。${nick()}は休みながら。`;acts=callBtn;}
+    else if(snow>=10){cls='b';emoji='🧤';head='軽めの雪かき';msg='間口だけ確保すればOK。';}
+    else if(snow>0){cls='b';emoji='❄';head='うっすら';msg='間口だけでOK。';}
+    else{cls='g';emoji='🟢';head='きょうは大丈夫';msg=`${nick()}の雪かきは不要そうです。`;}
+    const card=document.getElementById('meCard'); card.className='me '+cls;
+    document.getElementById('meEmoji').textContent=emoji;
+    document.getElementById('meHead').textContent=head;
+    document.getElementById('meMsg').textContent=msg;
+    document.getElementById('meAct').innerHTML=acts; bindActs();
+  }
+  function bindActs(){
+    const c=document.querySelector('.b-call'); if(c) c.onclick=()=>alert(`「${nick()}」に電話（デモ）。「屋根に上がらないで。業者を手配したよ」と伝えましょう。`);
+    const p=document.querySelector('.b-pro'); if(p) p.onclick=()=>alert('近くの除雪業者・シルバー人材に手配（デモ）。');
+  }
+
+  document.getElementById('day').addEventListener('input',e=>{stop();draw(Number(e.target.value));});
+  document.getElementById('nick').addEventListener('input',()=>draw(Number(document.getElementById('day').value)));
+  document.getElementById('elderly').addEventListener('change',()=>draw(Number(document.getElementById('day').value)));
+  let timer=null; const playBtn=document.getElementById('play');
+  function stop(){if(timer){clearInterval(timer);timer=null;playBtn.textContent='▶ 冬を再生';}}
+  playBtn.addEventListener('click',()=>{
+    if(!home){alert('先に実家の場所を選んでください。');return;}
+    if(timer){stop();return;}
+    playBtn.textContent='⏸ 停止'; let worst={sc:-1};
+    timer=setInterval(()=>{
+      let d=Number(document.getElementById('day').value)+1;
+      if(d>28){d=1; if(worst.sc>=0) document.getElementById('worst').textContent=`この冬いちばん危険だったのは2月${worst.d}日（スコア${worst.sc}）。${nick()}に電話すべき日でした。`; worst={sc:-1};}
+      document.getElementById('day').value=d; draw(d);
+      const sc=score(home.area,d,isEld()); if(sc>worst.sc) worst={sc,d};
+    },550);
+  });
+
+  boot();
+</script>
+</body>
+</html>

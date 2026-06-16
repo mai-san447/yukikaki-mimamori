@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ゆきずかん ― コンセプトモックアップ</title>
+<style>
+  :root{
+    --paper:#f7f3e9; --ink:#2c3e57; --line:#d8cdb4; --blue:#3a78c2; --ice:#7fb6e8;
+    --gold:#caa24a; --rare:#9b6dd6; --ok:#3a9d6a; --linegreen:#06c755;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;
+    font-family:"Hiragino Maru Gothic ProN","Segoe UI","Meiryo",sans-serif;}
+  body{
+    background:radial-gradient(circle at 30% 8%,#21406e,#0c1c38 70%);
+    min-height:100vh;display:flex;flex-wrap:wrap;gap:30px;justify-content:center;align-items:flex-start;
+    padding:40px 16px;color:#fff;
+  }
+  .snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;}
+  .snow span{position:absolute;top:-12px;color:#fff;opacity:.55;animation:fall linear infinite;}
+  @keyframes fall{to{transform:translateY(106vh) rotate(360deg);}}
+
+  .stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .label{font-size:12px;letter-spacing:2px;color:var(--ice);opacity:.85;}
+
+  /* phone */
+  .phone{width:344px;background:#0e2042;border-radius:38px;padding:13px;
+    box-shadow:0 30px 60px rgba(0,0,0,.55),0 0 0 2px #2a4a86 inset;}
+  .screen{background:var(--paper);border-radius:26px;overflow:hidden;color:var(--ink);}
+  .notch{height:20px;display:flex;justify-content:center;background:var(--paper);}
+  .notch::after{content:"";width:118px;height:16px;background:#0e2042;border-radius:0 0 14px 14px;}
+  .pad{padding:14px 16px 20px;}
+
+  /* header */
+  .head{text-align:center;border-bottom:2px dotted var(--line);padding-bottom:10px;margin-bottom:12px;}
+  .head .t{font-size:22px;font-weight:800;letter-spacing:3px;color:var(--ink);}
+  .head .t small{display:block;font-size:10px;letter-spacing:2px;color:#9a8e72;font-weight:400;margin-top:2px;}
+  .progress{margin-top:9px;display:flex;align-items:center;gap:8px;}
+  .pbar{flex:1;height:10px;background:#e7dfc9;border-radius:6px;overflow:hidden;border:1px solid var(--line);}
+  .pfill{height:100%;width:46%;background:linear-gradient(90deg,var(--ice),var(--blue));border-radius:6px;}
+  .pnum{font-size:12px;font-weight:800;color:var(--blue);white-space:nowrap;}
+
+  /* today catch banner */
+  .today{background:linear-gradient(160deg,#eaf3fb,#dbe9f7);border:1px solid #c3d9f0;
+    border-radius:14px;padding:11px 12px;margin-bottom:12px;}
+  .today .small{font-size:10px;color:#5a83b0;letter-spacing:1px;font-weight:700;}
+  .today .api{font-size:10px;color:#6b7f97;margin-top:3px;}
+  .catchbtn{display:block;width:100%;border:none;cursor:pointer;margin-top:9px;
+    background:linear-gradient(90deg,#3a78c2,#5fb0e6);color:#fff;font-weight:800;font-size:14px;
+    padding:11px;border-radius:11px;box-shadow:0 6px 14px rgba(58,120,194,.4);}
+  .catchbtn:active{transform:translateY(1px);}
+
+  /* featured card */
+  .card{position:relative;border-radius:16px;padding:14px;margin-bottom:12px;
+    background:linear-gradient(165deg,#ffffff,#eef4fb);border:2px solid var(--rare);
+    box-shadow:0 8px 20px rgba(155,109,214,.25);}
+  .card .ribbon{position:absolute;top:10px;right:-2px;background:var(--rare);color:#fff;
+    font-size:10px;font-weight:800;padding:3px 10px;border-radius:10px 0 0 10px;letter-spacing:1px;}
+  .card .crystal{font-size:54px;text-align:center;margin:4px 0 6px;
+    filter:drop-shadow(0 3px 6px rgba(155,109,214,.4));}
+  .card .nm{text-align:center;font-size:18px;font-weight:800;color:var(--ink);}
+  .card .yomi{text-align:center;font-size:10px;color:#9a8e72;margin-bottom:8px;}
+  .card .meta{display:flex;gap:6px;justify-content:center;margin-bottom:8px;flex-wrap:wrap;}
+  .chip{font-size:10px;background:#eef0f5;border:1px solid #d6dbe6;border-radius:20px;padding:3px 8px;color:#4a5a72;}
+  .card .know{background:#fbf6e8;border:1px dashed var(--gold);border-radius:10px;
+    padding:9px 10px;font-size:11px;line-height:1.6;color:#5d5230;}
+  .card .know b{color:#a07a1e;}
+
+  /* collection grid */
+  .secttl{font-size:12px;font-weight:800;color:var(--ink);margin:0 0 8px;display:flex;align-items:center;gap:6px;}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px;}
+  .cell{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;font-size:20px;border:1px solid var(--line);
+    background:#fff;position:relative;}
+  .cell .cap{font-size:7.5px;color:#7a6f56;margin-top:1px;}
+  .cell.lock{background:#ece5d3;color:#bcae8e;}
+  .cell.new::after{content:"NEW";position:absolute;top:-6px;right:-4px;background:var(--ok);
+    color:#fff;font-size:7px;font-weight:800;padding:1px 4px;border-radius:6px;}
+  .cell.rare{border-color:var(--rare);box-shadow:0 0 0 1px #e7d6ff inset;}
+
+  /* learn strip */
+  .learn{display:flex;gap:9px;align-items:flex-start;background:#eef6ef;border:1px solid #c6e2cd;
+    border-radius:12px;padding:10px 11px;margin-bottom:12px;}
+  .learn .ic{font-size:20px;}
+  .learn .tx{font-size:11px;line-height:1.55;color:#35573f;}
+  .learn .tx b{color:#1f7a45;}
+
+  /* LINE preview */
+  .linep{background:#dfe8ef;border-radius:14px;padding:10px;color:#222;}
+  .linep .h{display:flex;align-items:center;gap:6px;font-size:11px;color:#5a6b7a;margin-bottom:7px;font-weight:700;}
+  .linep .dot{width:16px;height:16px;border-radius:50%;background:var(--linegreen);
+    display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;}
+  .bubble{background:#fff;border-radius:4px 14px 14px 14px;padding:9px 11px;font-size:11px;
+    line-height:1.55;color:#23323f;max-width:90%;box-shadow:0 1px 2px #0001;}
+  .bubble b{color:#0b66c3;}
+
+  /* notes */
+  .notes{width:320px;background:#0f1f45cc;border:1px solid #2a4a86;border-radius:18px;padding:18px;color:#dbe7ff;}
+  .notes h3{font-size:14px;color:#fff;margin-bottom:10px;border-bottom:1px solid #2a4a86;padding-bottom:8px;}
+  .notes li{font-size:12px;line-height:1.75;list-style:none;padding-left:18px;position:relative;margin-bottom:7px;}
+  .notes li::before{content:"❄";position:absolute;left:0;color:var(--ice);}
+  .notes .k{color:var(--gold);font-weight:700;}
+  .foot{font-size:10px;color:#7f97c9;margin-top:10px;line-height:1.6;}
+</style>
+</head>
+<body>
+  <div class="snow" id="snow"></div>
+
+  <div class="stage">
+    <div class="label">CONCEPT MOCKUP ― 雪を集める「ゆきずかん」</div>
+    <div class="phone">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="pad">
+
+          <div class="head">
+            <div class="t">❄ ゆきずかん<small>SNOW FIELD GUIDE ― 福井・実家</small></div>
+            <div class="progress">
+              <div class="pbar"><div class="pfill"></div></div>
+              <div class="pnum">23 / 50種</div>
+            </div>
+          </div>
+
+          <!-- TODAY -->
+          <div class="today">
+            <div class="small">📡 きょうの空（気象庁API）</div>
+            <div class="api">気温 -8℃ ／ 湿度 85% ／ 積雪 54cm → <b>結晶ができやすい朝</b></div>
+            <button class="catchbtn" id="catch">🔍 今朝の雪を採集して図鑑に登録</button>
+          </div>
+
+          <!-- FEATURED CARD -->
+          <div class="card">
+            <div class="ribbon">★RARE</div>
+            <div class="crystal">❅</div>
+            <div class="nm">樹枝状六花</div>
+            <div class="yomi">じゅしじょう ろっか</div>
+            <div class="meta">
+              <span class="chip">気温 -8℃</span>
+              <span class="chip">湿度 高</span>
+              <span class="chip">No.024</span>
+            </div>
+            <div class="know">📖 <b>まめ知識：</b>枝のように分かれる結晶は、空気中の水分が多い時にできます。物理学者・中谷宇吉郎は「<b>雪は天から送られた手紙</b>」と呼びました。今朝の手紙は…？</div>
+          </div>
+
+          <!-- COLLECTION -->
+          <div class="secttl">📚 コレクション</div>
+          <div class="grid">
+            <div class="cell rare new">❅<span class="cap">樹枝状六花</span></div>
+            <div class="cell">❄<span class="cap">こな雪</span></div>
+            <div class="cell">✻<span class="cap">角板</span></div>
+            <div class="cell">🌨<span class="cap">ぼたん雪</span></div>
+            <div class="cell">💧<span class="cap">みぞれ</span></div>
+            <div class="cell">🧊<span class="cap">しまり雪</span></div>
+            <div class="cell lock">?<span class="cap">ざらめ雪</span></div>
+            <div class="cell lock rare">?<span class="cap">ダイヤ<br>ダスト</span></div>
+          </div>
+
+          <!-- LEARN -->
+          <div class="learn">
+            <div class="ic">🎓</div>
+            <div class="tx">きょうの学び：<b>雪の種類は気温と湿度で決まる</b>。寒くて乾けば「こな雪」、0℃近くで湿ると「ぼたん雪」。除雪しながら、空からの手紙を読みとこう。</div>
+          </div>
+
+          <!-- LINE -->
+          <div class="linep">
+            <div class="h"><span class="dot">L</span> 遠方の子のスマホに届く</div>
+            <div class="bubble">❄ <b>今朝のお母さんの一枚</b><br>レア「樹枝状六花」を採集しました（7:12）。間口の除雪、無事完了。今日も元気です◎<br>📷 図鑑カードを見る →</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- explanation -->
+  <div class="notes">
+    <h3>この世界観が効く理由</h3>
+    <ul>
+      <li><span class="k">気象庁API①</span>の気温・湿度で<b>その日採れる雪の種類が変わる</b>＝技術課題が"集める楽しさ"に直結。</li>
+      <li><span class="k">学んで楽しい</span>：雪の科学・中谷宇吉郎の言葉。EMKOさんの「見て読んで学んで楽しい」そのもの。</li>
+      <li><span class="k">継続課金</span>：図鑑を<b>埋めたくなる</b>＝毎日ひらく理由。解約しづらい。</li>
+      <li><span class="k">頼みづらさ(P1)</span>：除雪が"苦行"でなく"採集"に。前向きに外に出られる。</li>
+      <li><span class="k">LINE通知②</span>：子に「今日のカード＋安否」が届く＝払う価値。</li>
+      <li><span class="k">親子で楽しい</span>：孫と一緒に雪を集める＝世代をつなぐ。</li>
+    </ul>
+    <div class="foot">※ クリックで「採集」演出が動きます（データはダミー）。<br>3か月プロト最小構成：①気温・湿度API→雪種を判定→カード付与→②LINE送信。</div>
+  </div>
+
+<script>
+  // snow
+  const s=document.getElementById('snow');
+  const flakes=['❄','❅','✻','•'];
+  for(let i=0;i<55;i++){
+    const f=document.createElement('span');
+    f.textContent=flakes[i%flakes.length];
+    f.style.left=(i*1.83%100)+'%';
+    f.style.fontSize=(8+(i*7%14))+'px';
+    f.style.animationDuration=(7+(i*11%8))+'s';
+    f.style.animationDelay=(-(i*0.8%8))+'s';
+    s.appendChild(f);
+  }
+  // catch animation
+  const btn=document.getElementById('catch');
+  const pfill=document.querySelector('.pfill');
+  const pnum=document.querySelector('.pnum');
+  let n=23;
+  btn.addEventListener('click',()=>{
+    btn.textContent='✨ 採集成功！「樹枝状六花」を登録しました';
+    btn.style.background='linear-gradient(90deg,#9b6dd6,#c3a0ec)';
+    if(n<50){n++; pnum.textContent=n+' / 50種'; pfill.style.width=(n/50*100)+'%';}
+  });
+</script>
+</body>
+</html>

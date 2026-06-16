@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>福井の積雪 2年くらべ（2024 vs 2025）</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:#eef4fb;color:#22384f;padding:20px;display:flex;justify-content:center;}
+  .wrap{width:100%;max-width:760px;}
+  h1{font-size:19px;color:#1b2f54;}
+  .sub{font-size:12px;color:#6b7f97;margin:4px 0 16px;}
+  .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 3px 12px #0001;margin-bottom:16px;}
+  .legend{display:flex;gap:16px;font-size:13px;margin-bottom:8px;}
+  .legend .it{display:flex;align-items:center;gap:6px;}
+  .legend .ln{width:22px;height:4px;border-radius:2px;}
+  svg{width:100%;height:auto;display:block;}
+  .ins{font-size:13.5px;line-height:1.8;color:#33485f;}
+  .ins b{color:#1b2f54;}
+  .ins .r{color:#c0392b;font-weight:700;}
+  .src{font-size:10.5px;color:#9aaabf;margin-top:10px;}
+  .tag{display:inline-block;background:#e7f0fb;color:#2f7fd0;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>❄ 福井の積雪 2年くらべ <span class="tag">実データ</span></h1>
+  <div class="sub">気象庁の日別最深積雪（福井）／ 1月1日〜2月28日 を 2024年と2025年で重ねて表示</div>
+
+  <div class="card">
+    <div class="legend">
+      <div class="it"><span class="ln" style="background:#2f7fd0"></span>2025年（大雪の冬）</div>
+      <div class="it"><span class="ln" style="background:#b9c2cf"></span>2024年（穏やかな冬）</div>
+    </div>
+    <svg id="chart" viewBox="0 0 700 300" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="card">
+    <div class="ins" id="insight"></div>
+    <div class="src">出典：気象庁 過去の気象データ（福井・最深積雪）。2024年は閏年だが比較のため2/28までで揃えた。2年は傾向を見るには少なめ（2021年など他の大雪年もあり）。</div>
+  </div>
+</div>
+
+<script>
+  // ===== 実データ：福井 日別最深積雪(cm)（1/1〜2/28）=====
+  const Y2025=[ // Jan 1-31
+    0,0,0,0,0,0,0,1,9,13,10,7,4,0,1,2,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,
+    // Feb 1-28
+    0,0,0,17,30,35,43,51,51,52,41,36,31,29,26,22,16,19,29,35,36,39,39,46,36,30,27,22];
+  const Y2024=[ // Jan 1-31
+    0,0,0,0,0,0,1,1,0,0,0,0,1,1,2,2,1,0,0,0,0,0,10,18,20,20,12,6,3,0,0,
+    // Feb 1-28
+    0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+  const N=Y2025.length;            // 59日
+  const W=700,H=300,PL=42,PR=14,PT=16,PB=34;
+  const plotW=W-PL-PR, plotH=H-PT-PB;
+  const maxY=60;
+  const x=i=>PL + i*(plotW/(N-1));
+  const y=v=>PT + plotH - (v/maxY)*plotH;
+
+  function path(arr){ return arr.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' '); }
+  function area(arr){ return `M${x(0)} ${y(0)} `+arr.map((v,i)=>`L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')+` L${x(N-1)} ${y(0)} Z`; }
+
+  let svg='';
+  // 横グリッド＋目盛
+  for(let v=0;v<=60;v+=20){
+    svg+=`<line x1="${PL}" y1="${y(v)}" x2="${W-PR}" y2="${y(v)}" stroke="#eef1f5"/>`;
+    svg+=`<text x="${PL-6}" y="${y(v)+4}" font-size="10" fill="#9aaabf" text-anchor="end">${v}cm</text>`;
+  }
+  // 月の境界（2/1）
+  const febX=x(31);
+  svg+=`<line x1="${febX}" y1="${PT}" x2="${febX}" y2="${PT+plotH}" stroke="#d8e0ea" stroke-dasharray="4 4"/>`;
+  svg+=`<text x="${x(15)}" y="${H-12}" font-size="11" fill="#6b7f97" text-anchor="middle">1月</text>`;
+  svg+=`<text x="${x(45)}" y="${H-12}" font-size="11" fill="#6b7f97" text-anchor="middle">2月</text>`;
+
+  // 2024（薄い面＋線）
+  svg+=`<path d="${area(Y2024)}" fill="#b9c2cf22"/>`;
+  svg+=`<path d="${path(Y2024)}" fill="none" stroke="#b9c2cf" stroke-width="2.5"/>`;
+  // 2025（濃い面＋線）
+  svg+=`<path d="${area(Y2025)}" fill="#2f7fd01a"/>`;
+  svg+=`<path d="${path(Y2025)}" fill="none" stroke="#2f7fd0" stroke-width="3"/>`;
+
+  // ピーク注記
+  const p25=Y2025.indexOf(52);
+  svg+=`<circle cx="${x(p25)}" cy="${y(52)}" r="4" fill="#c0392b"/>`;
+  svg+=`<text x="${x(p25)}" y="${y(52)-8}" font-size="11" fill="#c0392b" text-anchor="middle" font-weight="bold">2/10 52cm</text>`;
+  const p24=24+ (0); // 2024 peak 20cm on Jan25 (index 24)
+  svg+=`<circle cx="${x(24)}" cy="${y(20)}" r="3.5" fill="#7a8699"/>`;
+  svg+=`<text x="${x(24)}" y="${y(20)-8}" font-size="10" fill="#7a8699" text-anchor="middle">1/25 20cm</text>`;
+
+  document.getElementById('chart').innerHTML=svg;
+
+  // 集計
+  const sum=a=>a.reduce((s,v)=>s+v,0);
+  const max=a=>Math.max(...a);
+  const daysOver=(a,t)=>a.filter(v=>v>=t).length;
+  document.getElementById('insight').innerHTML=
+    `重ねて見える事実：<br>`+
+    `・<b>2025年は2月に大雪</b>。最深<span class="r">52cm（2/10）</span>、20cm以上が${daysOver(Y2025,20)}日も続いた。<br>`+
+    `・<b>2024年は穏やか</b>。最深20cm（1/25）どまりで、2月はほぼ雪なし。<br>`+
+    `・同じ福井でも<b>年で別世界</b>。だから「今年は危ないのか」を毎冬データで見る意味がある。<br>`+
+    `・特に2025は<b>2/10にピーク→その後ストンと融雪</b>。この“積もった後に緩む”局面が、屋根の転落事故が増える危険ゾーン。`;
+</script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>きょうの雪かき（福井）</title>
+<style>
+  :root{--bg:#eef4fb;--ink:#22384f;--sub:#6b7f97;--card:#fff;
+    --green:#3a9d6a;--gbg:#e9f6ee;--blue:#2f7fd0;--bbg:#e7f0fb;
+    --orange:#e08a2b;--obg:#fcefdc;--red:#d9534f;--rbg:#fbe7e6;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:var(--bg);color:var(--ink);display:flex;justify-content:center;padding:18px;}
+  .wrap{width:100%;max-width:420px;}
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;}
+  h1{font-size:18px;}
+  .reload{font-size:12px;color:var(--blue);background:none;border:none;cursor:pointer;}
+  .updated{font-size:11px;color:var(--sub);margin-bottom:14px;}
+
+  /* 大きな結論カード（ひとつだけ） */
+  .verdict{border-radius:18px;padding:22px 18px;text-align:center;margin-bottom:14px;
+    box-shadow:0 6px 18px #0001;transition:.3s;}
+  .verdict .emoji{font-size:46px;line-height:1;}
+  .verdict .head{font-size:21px;font-weight:800;margin:8px 0 4px;}
+  .verdict .one{font-size:13px;opacity:.85;line-height:1.5;}
+  .v-green{background:var(--gbg);color:var(--green);}
+  .v-blue{background:var(--bbg);color:var(--blue);}
+  .v-orange{background:var(--obg);color:var(--orange);}
+  .v-red{background:var(--rbg);color:var(--red);}
+
+  .card{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px;box-shadow:0 3px 10px #0001;}
+  .card h2{font-size:13px;color:var(--sub);margin-bottom:10px;font-weight:700;}
+  .now{display:flex;justify-content:space-around;text-align:center;}
+  .now .item .big{font-size:22px;font-weight:800;}
+  .now .item .lbl{font-size:11px;color:var(--sub);margin-top:2px;}
+  .why{font-size:13px;color:#45596f;line-height:1.7;margin-top:4px;}
+  .why li{margin-left:18px;}
+
+  /* デモ（折りたたみ） */
+  details{background:var(--card);border-radius:14px;padding:12px 16px;margin-bottom:14px;box-shadow:0 3px 10px #0001;}
+  summary{font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;list-style:none;}
+  summary::-webkit-details-marker{display:none;}
+  summary::before{content:"▸ ";color:var(--sub);}
+  details[open] summary::before{content:"▾ ";}
+  .seg{display:flex;gap:6px;margin:12px 0 6px;}
+  .seg button{flex:1;border:1px solid #cdd9e8;background:#f7fafd;color:#45596f;
+    font-size:12px;padding:8px 0;border-radius:9px;cursor:pointer;font-weight:700;}
+  .seg button.on{background:var(--blue);color:#fff;border-color:var(--blue);}
+  .chk{font-size:13px;display:block;margin-top:8px;}
+
+  /* 統計データの見える化 */
+  .stat{margin-bottom:11px;}
+  .stat .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;}
+  .stat .top .p{font-weight:800;}
+  .bar{height:10px;background:#eef1f5;border-radius:6px;overflow:hidden;}
+  .bar span{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#5aa6e0,#2f7fd0);}
+  .src{font-size:10px;color:#9aaabf;margin-top:8px;line-height:1.5;}
+  .err{background:var(--rbg);color:var(--red);border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>❄ きょうの雪かき（福井）</h1>
+    <button class="reload" id="reload">↻ 更新</button>
+  </header>
+  <div class="updated" id="updated">読み込み中…</div>
+
+  <div id="errSlot"></div>
+
+  <!-- 結論（ひとつ） -->
+  <div class="verdict v-green" id="verdict">
+    <div class="emoji" id="vEmoji">⏳</div>
+    <div class="head" id="vHead">判定中…</div>
+    <div class="one" id="vOne"></div>
+  </div>
+
+  <!-- いまの状況（実データ・自動） -->
+  <div class="card">
+    <h2>いまの福井（気象庁の実データ）</h2>
+    <div class="now">
+      <div class="item"><div class="big" id="nWeather">—</div><div class="lbl">天気</div></div>
+      <div class="item"><div class="big" id="nTemp">—</div><div class="lbl">気温</div></div>
+      <div class="item"><div class="big" id="nSnow">—</div><div class="lbl">積雪</div></div>
+    </div>
+  </div>
+
+  <!-- なぜ？ -->
+  <div class="card">
+    <h2>なぜこの判定？</h2>
+    <ul class="why" id="why"></ul>
+  </div>
+
+  <!-- 冬を想定して試す（折りたたみ・スライダーではなくボタン） -->
+  <details>
+    <summary>❄ 冬を想定して試す（いまは雪がないため）</summary>
+    <div class="seg" id="segSnow">
+      <button data-now="0" data-w="0">なし</button>
+      <button data-now="8" data-w="15">少し</button>
+      <button data-now="25" data-w="50">それなり</button>
+      <button data-now="60" data-w="130">どっさり</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="roofPlan"> 屋根の雪下ろしをする予定</label>
+    <label class="chk"><input type="checkbox" id="alone" checked> ひとりで作業する</label>
+  </details>
+
+  <!-- 統計データの見える化 -->
+  <div class="card">
+    <h2>📊 雪の事故データ（だから危険を判定します）</h2>
+    <div class="stat"><div class="top"><span>屋根の雪下ろし等の作業中</span><span class="p">86%</span></div><div class="bar"><span style="width:86%"></span></div></div>
+    <div class="stat"><div class="top"><span>65歳以上の高齢者</span><span class="p">90%</span></div><div class="bar"><span style="width:90%"></span></div></div>
+    <div class="stat"><div class="top"><span>自宅の敷地内で発生</span><span class="p">67%</span></div><div class="bar"><span style="width:67%"></span></div></div>
+    <div class="stat"><div class="top"><span>晴れ・くもりの日に発生（雪の日でなく）</span><span class="p">約50%</span></div><div class="bar"><span style="width:50%"></span></div></div>
+    <div class="src">出典：内閣府「雪害による犠牲者発生の要因等総合調査」、総務省消防庁。死者の多くが屋根からの転落・高齢者・自宅敷地内。気温が上がった日に屋根雪が緩んで起きやすい。</div>
+  </div>
+
+  <div class="src" style="text-align:center;">出典：気象庁（予報・アメダス／政府標準利用規約）</div>
+</div>
+
+<script>
+  // ===== 設定 =====
+  const FORECAST_URL = "https://www.jma.go.jp/bosai/forecast/data/forecast/180000.json"; // 福井県
+  const AMEDAS_TIME  = "https://www.jma.go.jp/bosai/amedas/data/latest_time.txt";
+  const AMEDAS_MAP   = (ts) => `https://www.jma.go.jp/bosai/amedas/data/map/${ts}.json`;
+  const FUKUI_AMEDAS = "57066"; // 福井（アメダス観測所番号）
+  const TIMEOUT_MS = 8000;
+
+  // 画面の状態（実データ or デモ）をここに集約
+  const state = {
+    weather: "—", maxTemp: null, minTemp: null, curTemp: null,
+    snowNow: 0,   // いまの積雪(cm)
+    snow7d: 0,    // 直近7日の積雪のたまり具合(cm)。※実データ化は次ステップ
+    roofPlan: false, alone: true,
+    realSnow: true, // 実データの積雪を使っているか
+  };
+
+  // ---- 起動：自動で取得して描画（ボタン不要） ----
+  load();
+  document.getElementById("reload").addEventListener("click", load);
+
+  async function load() {
+    setUpdated("読み込み中…");
+    // 2つのAPIを同時に。片方失敗してももう片方は活かす（allSettled）
+    const [fc, am] = await Promise.allSettled([fetchForecast(), fetchAmedas()]);
+
+    if (fc.status === "fulfilled") {
+      state.weather = fc.value.weather;
+      state.maxTemp = fc.value.maxTemp;
+      state.minTemp = fc.value.minTemp;
+    }
+    if (am.status === "fulfilled") {
+      if (am.value.temp !== null) state.curTemp = am.value.temp;
+      if (am.value.snow !== null) { state.snowNow = am.value.snow; state.snow7d = am.value.snow; state.realSnow = true; }
+    }
+    // どちらも失敗したら警告
+    if (fc.status === "rejected" && am.status === "rejected") {
+      showError("気象データを取得できませんでした。通信を確認して「↻ 更新」を押してください。");
+    } else {
+      clearError();
+    }
+    setUpdated(fmtNow());
+    render();
+  }
+
+  // ---- 取得（タイムアウト付き・失敗は投げる） ----
+  async function getJSON(url, asText=false) {
+    const c = new AbortController();
+    const timer = setTimeout(() => c.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(url, { signal: c.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return asText ? await res.text() : await res.json();
+    } finally { clearTimeout(timer); }
+  }
+
+  async function fetchForecast() {
+    const data = await getJSON(FORECAST_URL);
+    const ts = data[0].timeSeries;
+    const wArea = pick(ts[0].areas, "嶺北");
+    const tArea = ts[2] ? pick(ts[2].areas, "福井") : null;
+    const nums = ((tArea && tArea.temps) || []).map(Number).filter(n => !Number.isNaN(n));
+    return {
+      weather: (wArea.weathers && wArea.weathers[0]) || "—",
+      maxTemp: nums.length ? Math.max(...nums) : null,
+      minTemp: nums.length ? Math.min(...nums) : null,
+    };
+  }
+
+  async function fetchAmedas() {
+    const t = (await getJSON(AMEDAS_TIME, true)).trim();   // 例 2026-06-14T15:10:00+09:00
+    const ts = t.replace(/[-:T]/g, "").slice(0, 14);        // → 20260614151000
+    const map = await getJSON(AMEDAS_MAP(ts));
+    const s = map[FUKUI_AMEDAS] || {};
+    return {
+      temp: s.temp ? s.temp[0] : null,
+      snow: s.snow ? s.snow[0] : null,  // 夏は項目なし → null（＝積雪なし扱い）
+    };
+  }
+
+  function pick(areas, kw) {
+    if (!areas || !areas.length) return {};
+    return areas.find(a => a.area && a.area.name.includes(kw)) || areas[0];
+  }
+
+  // ===== 判定ロジック（ここが自分の頭。APIのおつかいではない） =====
+  function snowNeedLevel(cm) {            // 雪かきの必要度 0〜3
+    if (cm <= 0) return 0;
+    if (cm < 10) return 1;
+    if (cm < 30) return 2;
+    return 3;
+  }
+  function accidentRiskLevel(snow7d, maxTemp, roofPlan, alone) { // 事故リスク 0〜3
+    let score = 0;
+    if (snow7d >= 120) score += 3; else if (snow7d >= 60) score += 2; else if (snow7d >= 20) score += 1;
+    if (maxTemp !== null && maxTemp >= 0 && snow7d >= 20) score += 2; // 気温上昇で屋根雪が緩む
+    if (roofPlan) score += 3;  // 死者の86%が屋根作業中
+    if (alone)    score += 1;  // 転落は単独作業に多い
+    return score <= 1 ? 0 : score <= 3 ? 1 : score <= 5 ? 2 : 3;
+  }
+
+  // 必要度と事故リスクを「ひとつの結論」に統合する
+  function decide() {
+    const need = snowNeedLevel(state.snowNow);
+    const risk = accidentRiskLevel(state.snow7d, state.maxTemp, state.roofPlan, state.alone);
+    const why = [];
+
+    // 危険が高いときは安全を最優先で出す
+    if (risk >= 2) {
+      if (state.roofPlan) why.push("屋根の雪下ろし予定：除雪死亡事故の約86%が屋根作業中");
+      if (state.maxTemp !== null && state.maxTemp >= 0) why.push(`最高${state.maxTemp}℃で屋根雪が緩み、滑落しやすい日`);
+      if (state.alone) why.push("ひとり作業は転落時に助けを呼べない → 2人以上で");
+      return { cls:"v-red", emoji:"🛑", head:"きょうは無理しないで", one:"屋根は避け、家族・業者に応援を。離れて住む家族にも一報を。", why };
+    }
+
+    if (need === 0) {
+      why.push(state.snowNow > 0 ? `積雪は${state.snowNow}cmと少なめ` : "いま積雪はありません");
+      return { cls:"v-green", emoji:"🟢", head:"きょうは雪かき不要", one:"特に作業はいりません。", why };
+    }
+    if (need === 1) {
+      why.push(`積雪 約${state.snowNow}cm。間口だけでOK`);
+      return { cls:"v-blue", emoji:"🧤", head:"軽めの雪かきでOK", one:"玄関まわり・通り道だけ確保しましょう。", why };
+    }
+    if (need === 2) {
+      why.push(`積雪 約${state.snowNow}cm。玄関〜道路と車まわりを`);
+      if (state.alone) why.push("こまめに休憩を。できれば2人で");
+      return { cls:"v-orange", emoji:"🧹", head:"しっかり雪かき", one:"玄関〜道路・車まわりを。休みながら。", why };
+    }
+    why.push(`積雪 約${state.snowNow}cm。重労働です`);
+    why.push("一度に終わらせず、分けて作業を");
+    return { cls:"v-orange", emoji:"🛏", head:"重労働。分けて・応援を", one:"無理は禁物。家族や業者の応援も検討を。", why };
+  }
+
+  // ===== 描画 =====
+  function render() {
+    // いまの状況
+    document.getElementById("nWeather").textContent = state.weather;
+    const tempStr = state.curTemp !== null ? `${state.curTemp}℃`
+      : (state.maxTemp !== null ? `${state.maxTemp}℃` : "—");
+    document.getElementById("nTemp").textContent = tempStr;
+    document.getElementById("nSnow").textContent = state.snowNow > 0 ? `${state.snowNow}cm` : "なし";
+
+    // 結論カード
+    const d = decide();
+    const v = document.getElementById("verdict");
+    v.className = "verdict " + d.cls;
+    document.getElementById("vEmoji").textContent = d.emoji;
+    document.getElementById("vHead").textContent = d.head;
+    document.getElementById("vOne").textContent = d.one;
+
+    // なぜ？
+    document.getElementById("why").innerHTML = d.why.map(x => `<li>${x}</li>`).join("");
+  }
+
+  // ===== デモ操作（ボタン式） =====
+  document.querySelectorAll("#segSnow button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#segSnow button").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      state.snowNow = Number(btn.dataset.now);
+      state.snow7d  = Number(btn.dataset.w);
+      state.realSnow = false;
+      render();
+    });
+  });
+  document.getElementById("roofPlan").addEventListener("change", e => { state.roofPlan = e.target.checked; render(); });
+  document.getElementById("alone").addEventListener("change", e => { state.alone = e.target.checked; render(); });
+
+  // ===== 小物 =====
+  function setUpdated(s){ document.getElementById("updated").textContent = s; }
+  function fmtNow(){ const d=new Date(); return `更新 ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 時点`; }
+  function showError(m){ document.getElementById("errSlot").innerHTML = `<div class="err">⚠ ${m}</div>`; }
+  function clearError(){ document.getElementById("errSlot").innerHTML = ""; }
+</script>
+</body>
+</html>

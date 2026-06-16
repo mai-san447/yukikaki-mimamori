@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>実家、雪 大丈夫？</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:#eef4fb;color:#22384f;}
+  .wrap{max-width:440px;margin:0 auto;padding:16px;}
+  header{text-align:center;padding:8px 0 4px;}
+  header h1{font-size:18px;color:#1b2f54;}
+  header .who{font-size:12px;color:#6b7f97;margin-top:3px;}
+  .setrow{display:flex;gap:6px;margin:10px 0 6px;}
+  .setrow input{flex:1;border:1px solid #cdd9e8;border-radius:8px;padding:8px 10px;font-size:13px;}
+  .setrow button{border:none;background:#2f7fd0;color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;cursor:pointer;}
+
+  .verdict{border-radius:18px;padding:24px 18px;text-align:center;box-shadow:0 6px 18px #0002;margin:10px 0 14px;transition:.3s;}
+  .verdict .em{font-size:50px;line-height:1;}
+  .verdict .hd{font-size:23px;font-weight:800;margin:8px 0 4px;}
+  .verdict .ms{font-size:14px;line-height:1.55;opacity:.9;}
+  .verdict .act{margin-top:14px;display:flex;gap:8px;justify-content:center;}
+  .verdict .act a,.verdict .act button{border:none;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:800;cursor:pointer;text-decoration:none;}
+  .b-call{background:#06c755;color:#fff;} .b-pro{background:#2f7fd0;color:#fff;}
+  .g{background:#e9f6ee;color:#2a7d54;} .b{background:#e7f0fb;color:#2f7fd0;} .o{background:#fcefdc;color:#c47a1e;} .r{background:#fbe7e6;color:#c0392b;}
+
+  .now{display:flex;background:#fff;border-radius:14px;padding:14px;box-shadow:0 3px 10px #0001;text-align:center;margin-bottom:12px;}
+  .now .it{flex:1;} .now .big{font-size:20px;font-weight:800;color:#1b2f54;} .now .lbl{font-size:11px;color:#6b7f97;margin-top:2px;}
+  .fc{background:#fff;border-radius:14px;padding:14px;box-shadow:0 3px 10px #0001;margin-bottom:12px;}
+  .fc h2{font-size:12px;color:#6b7f97;margin-bottom:8px;font-weight:700;}
+  .fc .day{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px dashed #eef1f5;}
+  .fc .day:last-child{border:none;}
+  .demo{display:flex;gap:8px;margin-bottom:14px;}
+  .demo button{flex:1;border:1px solid #cdd9e8;background:#fff;color:#45596f;border-radius:10px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;}
+  .links{text-align:center;font-size:12px;margin:8px 0 4px;}
+  .links a{color:#2f7fd0;text-decoration:none;margin:0 8px;}
+  .src{font-size:10px;color:#9aaabf;text-align:center;line-height:1.6;margin-top:10px;}
+  .err{background:#fbe7e6;color:#c0392b;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>❄ 実家、雪 大丈夫？</h1>
+    <div class="who" id="who">場所を登録してください</div>
+  </header>
+
+  <div class="setrow">
+    <input type="text" id="addr" placeholder="実家の住所（例：福井県大野市春日）">
+    <button id="go">登録</button>
+  </div>
+
+  <div id="errSlot"></div>
+
+  <div class="verdict g" id="verdict">
+    <div class="em" id="vEm">📍</div>
+    <div class="hd" id="vHd">実家の場所を登録</div>
+    <div class="ms" id="vMs">上に住所を入れて「登録」。次回からは自動で表示します。</div>
+    <div class="act" id="vAct"></div>
+  </div>
+
+  <div class="now">
+    <div class="it"><div class="big" id="nW">—</div><div class="lbl">天気</div></div>
+    <div class="it"><div class="big" id="nT">—</div><div class="lbl">気温</div></div>
+    <div class="it"><div class="big" id="nS">—</div><div class="lbl">積雪</div></div>
+  </div>
+
+  <div class="fc">
+    <h2>これからの天気</h2>
+    <div id="fcList"><div class="day"><span>—</span></div></div>
+  </div>
+
+  <div class="demo">
+    <button id="demoBig">❄ 大雪の日(2025/2/10)を体験</button>
+    <button id="demoNow">今の実データに戻す</button>
+  </div>
+
+  <div class="links">
+    <a href="yukikaki-map-free.html">🏠 複数の家を見守る</a>
+    <a href="yukikaki-2years.html">📈 積雪2年くらべ</a>
+  </div>
+  <div class="src">実データ：気象庁（予報・アメダス）／事故統計：内閣府・消防庁／住所検索：国土地理院。地域の積雪は福井の観測値をもとにした推定を含む。</div>
+</div>
+
+<script>
+  const FORECAST_URL="https://www.jma.go.jp/bosai/forecast/data/forecast/180000.json";
+  const AMEDAS_TIME ="https://www.jma.go.jp/bosai/amedas/data/latest_time.txt";
+  const AMEDAS_MAP  =ts=>`https://www.jma.go.jp/bosai/amedas/data/map/${ts}.json`;
+  const FUKUI_AMEDAS="57066";
+  const TIMEOUT=8000;
+
+  // 地域：高齢化率・積雪の地形係数・嶺北/嶺南
+  const AREAS=[
+    {name:"福井市",lat:36.064,lon:136.220,age:29,factor:1.0,region:"嶺北"},
+    {name:"大野市",lat:35.980,lon:136.487,age:37,factor:1.7,region:"嶺北"},
+    {name:"勝山市",lat:36.060,lon:136.501,age:37,factor:1.6,region:"嶺北"},
+    {name:"池田町",lat:35.918,lon:136.362,age:46,factor:1.7,region:"嶺北"},
+    {name:"南越前町",lat:35.743,lon:136.208,age:40,factor:1.8,region:"嶺北"},
+    {name:"越前市",lat:35.903,lon:136.169,age:31,factor:1.1,region:"嶺北"},
+    {name:"敦賀市",lat:35.645,lon:136.066,age:31,factor:0.4,region:"嶺南"},
+    {name:"小浜市",lat:35.496,lon:135.747,age:34,factor:0.4,region:"嶺南"},
+  ];
+  const nearest=(lat,lon)=>AREAS.reduce((b,a)=>{const dd=(a.lat-lat)**2+(a.lon-lon)**2;return dd<b.dd?{a,dd}:b;},{dd:1e9}).a;
+
+  let home=null;        // {name,lat,lon,area}
+  let live=null;        // 取得した実データ
+  let demo=false;       // 大雪デモ中か
+
+  // 保存した実家を復元
+  try{ const s=JSON.parse(localStorage.getItem('yuki_home')||'null'); if(s) home=s; }catch(e){}
+
+  async function getJSON(url,text=false){
+    const c=new AbortController(); const t=setTimeout(()=>c.abort(),TIMEOUT);
+    try{ const r=await fetch(url,{signal:c.signal}); if(!r.ok)throw new Error("HTTP "+r.status); return text?await r.text():await r.json(); }
+    finally{ clearTimeout(t); }
+  }
+  async function fetchForecast(region){
+    const d=await getJSON(FORECAST_URL); const ts=d[0].timeSeries;
+    const wa=ts[0].areas.find(a=>a.area.name===region)||ts[0].areas[0];
+    const pa=ts[1].areas.find(a=>a.area.name===region)||ts[1].areas[0];
+    const defs=ts[0].timeDefines||[];
+    return {weathers:wa.weathers||[], pops:(pa&&pa.pops)||[], defs,
+      reportTime:d[0].reportDatetime};
+  }
+  async function fetchAmedas(){
+    const t=(await getJSON(AMEDAS_TIME,true)).trim();
+    const ts=t.replace(/[-:T]/g,"").slice(0,14);
+    const m=await getJSON(AMEDAS_MAP(ts));
+    const s=m[FUKUI_AMEDAS]||{};
+    return {temp:s.temp?s.temp[0]:null, snow:s.snow?s.snow[0]:null};
+  }
+
+  async function loadLive(){
+    if(!home) return;
+    demo=false;
+    document.getElementById('who').textContent=`${home.name}（${home.area.name}）の今`;
+    const [fc,am]=await Promise.allSettled([fetchForecast(home.area.region), fetchAmedas()]);
+    if(fc.status==="rejected"&&am.status==="rejected"){ showErr("気象データを取得できませんでした。通信を確認して「登録」をもう一度。"); return; }
+    clearErr();
+    const f=fc.status==="fulfilled"?fc.value:{weathers:[],pops:[],defs:[]};
+    const a=am.status==="fulfilled"?am.value:{temp:null,snow:null};
+    const snowBase=a.snow||0;
+    live={
+      weatherToday:f.weathers[0]||"—",
+      weatherTom:f.weathers[1]||"",
+      curTemp:a.temp,
+      snowNow:Math.round(snowBase*home.area.factor),
+      weathers:f.weathers, defs:f.defs,
+    };
+    render();
+  }
+
+  function fmtDay(iso){ const d=new Date(iso); return ["日","月","火","水","木","金","土"][d.getDay()]; }
+
+  function judge(snowNow,curTemp,wToday,wTom){
+    const soon=(wToday+wTom).includes("雪");
+    if(snowNow>=40 || (snowNow>=20 && curTemp!==null && curTemp>=0))
+      return {cls:"r",em:"🛑",hd:"きょうは危ない",ms:"屋根に上がりやすい日。雪が緩んで滑落の危険も。電話して止めて、応援を。",act:2};
+    if(snowNow>=15 || (soon && (curTemp===null||curTemp<=1)))
+      return {cls:"o",em:"⚠",hd:"気をつけて",ms:soon?"これから雪。早めの雪かき・買い出しを。無理は禁物。":"そこそこ積もっています。休みながら雪かきを。",act:1};
+    if(snowNow>0)
+      return {cls:"b",em:"🧤",hd:"少し雪あり",ms:"間口だけ確保すればOK。",act:0};
+    return {cls:"g",em:"🟢",hd:"きょうは大丈夫",ms:"いま雪の心配はなさそうです。",act:0};
+  }
+
+  function render(){
+    if(!live) return;
+    document.getElementById('nW').textContent=live.weatherToday.replace(/　/g,' ').slice(0,6);
+    document.getElementById('nT').textContent=live.curTemp!==null?live.curTemp+"℃":"—";
+    document.getElementById('nS').textContent=live.snowNow>0?live.snowNow+"cm":"なし";
+
+    const j=judge(live.snowNow,live.curTemp,live.weatherToday,live.weatherTom);
+    const v=document.getElementById('verdict'); v.className="verdict "+j.cls;
+    document.getElementById('vEm').textContent=j.em;
+    document.getElementById('vHd').textContent=j.hd;
+    document.getElementById('vMs').textContent=j.ms;
+    const nm=home.name;
+    document.getElementById('vAct').innerHTML = j.act>=1
+      ? `<button class="b-call" onclick="alert('「${nm}」に電話（デモ）。屋根に上がらないよう伝え、業者を手配しましょう。')">📞 ${nm}に電話</button>`+
+        (j.act>=2?`<button class="b-pro" onclick="alert('近くの除雪業者・シルバー人材へ手配（デモ）。')">🧑‍🔧 業者手配</button>`:'')
+      : '';
+
+    // これからの天気
+    const list=document.getElementById('fcList');
+    if(live.weathers&&live.weathers.length){
+      list.innerHTML=live.weathers.slice(0,3).map((w,i)=>{
+        const d=live.defs[i]?fmtDay(live.defs[i]):["今日","明日","明後日"][i];
+        return `<div class="day"><span>${["今日","明日","明後日"][i]||d}</span><span>${w.replace(/　/g,' ')}</span></div>`;
+      }).join('');
+    }
+  }
+
+  // 住所登録
+  async function setHome(){
+    const q=document.getElementById('addr').value.trim(); if(!q)return;
+    try{
+      const arr=await getJSON("https://msearch.gsi.go.jp/address-search/AddressSearch?q="+encodeURIComponent(q));
+      if(!arr.length){ alert("住所が見つかりません。市区町村＋町名で。"); return; }
+      const [lon,lat]=arr[0].geometry.coordinates;
+      const name=(arr[0].properties&&arr[0].properties.title)||q;
+      home={name, lat, lon, area:nearest(lat,lon)};
+      localStorage.setItem('yuki_home', JSON.stringify(home));
+      document.getElementById('addr').value='';
+      loadLive();
+    }catch(e){ alert("検索に失敗しました。通信を確認してください。"); }
+  }
+  document.getElementById('go').addEventListener('click',setHome);
+  document.getElementById('addr').addEventListener('keydown',e=>{if(e.key==='Enter')setHome();});
+
+  // 大雪デモ（2025/2/10 をその家に当てはめる）
+  document.getElementById('demoBig').addEventListener('click',()=>{
+    if(!home){alert('先に実家の住所を登録してください。');return;}
+    demo=true;
+    document.getElementById('who').textContent=`${home.name}（${home.area.name}）｜❄2025/2/10 大雪の日を再現`;
+    live={ weatherToday:"雪", weatherTom:"くもり 時々 晴れ", curTemp:2,
+      snowNow:Math.round(52*home.area.factor), weathers:["雪","くもり 時々 晴れ","晴れ"], defs:[] };
+    render();
+  });
+  document.getElementById('demoNow').addEventListener('click',()=>{ if(home) loadLive(); });
+
+  // 起動
+  if(home){ loadLive(); }
+  function showErr(m){ document.getElementById('errSlot').innerHTML=`<div class="err">⚠ ${m}</div>`; }
+  function clearErr(){ document.getElementById('errSlot').innerHTML=''; }
+</script>
+</body>
+</html>

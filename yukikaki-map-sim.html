@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>うちの実家、雪は大丈夫？（福井・2025年2月）</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:#0e1f3a;color:#22384f;}
+  .bar{background:#fff;padding:10px 14px;box-shadow:0 2px 8px #0003;position:relative;z-index:500;}
+  .bar h1{font-size:16px;color:#1b2f54;}
+  .bar .sub{font-size:11px;color:#6b7f97;margin-top:2px;}
+  .setup{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .setup input[type=text]{border:1px solid #cdd9e8;border-radius:8px;padding:6px 9px;font-size:13px;width:110px;}
+  .setup label{font-size:12px;color:#45596f;}
+  #map{height:42vh;width:100%;}
+  .hint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:600;
+    background:#1b2f54e6;color:#fff;font-size:12px;padding:6px 12px;border-radius:20px;pointer-events:none;}
+
+  .panel{background:#eef4fb;padding:12px 14px 18px;}
+  /* 自分ごとカード */
+  .me{border-radius:18px;padding:18px;text-align:center;box-shadow:0 6px 18px #0002;margin-bottom:12px;transition:.3s;}
+  .me .who{font-size:13px;opacity:.8;}
+  .me .emoji{font-size:42px;line-height:1.1;margin:4px 0;}
+  .me .head{font-size:20px;font-weight:800;}
+  .me .msg{font-size:14px;margin-top:6px;line-height:1.55;}
+  .me .act{margin-top:12px;display:flex;gap:8px;justify-content:center;}
+  .me .act button{border:none;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;}
+  .b-call{background:#06c755;color:#fff;}
+  .b-pro{background:#2f7fd0;color:#fff;}
+  .g{background:#e9f6ee;color:#2a7d54;}
+  .b{background:#e7f0fb;color:#2f7fd0;}
+  .o{background:#fcefdc;color:#c47a1e;}
+  .r{background:#fbe7e6;color:#c0392b;}
+
+  .facts{display:flex;justify-content:space-around;background:#fff;border-radius:12px;padding:10px;text-align:center;margin-bottom:12px;}
+  .facts .big{font-size:18px;font-weight:800;color:#1b2f54;}
+  .facts .lbl{font-size:11px;color:#6b7f97;}
+
+  .dateline{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+  .dateline .date{font-size:16px;font-weight:800;color:#1b2f54;min-width:88px;}
+  .play{border:none;background:#1b2f54;color:#fff;font-weight:800;border-radius:9px;padding:8px 13px;cursor:pointer;}
+  input[type=range]{flex:1;}
+  .worst{font-size:12px;color:#a23;margin-top:8px;min-height:16px;}
+  .crit{font-size:10.5px;color:#9aaabf;line-height:1.5;margin-top:8px;}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>🏠 うちの実家、雪は大丈夫？</h1>
+    <div class="sub">2025年2月の実データで「自分の家」をシミュレーション（福井市＝実測／他＝地形係数で推定）</div>
+    <div class="setup">
+      <label>呼び名 <input type="text" id="nick" value="実家" maxlength="6"></label>
+      <label><input type="checkbox" id="elderly" checked> 屋根に上がりがちな高齢の家族がいる</label>
+    </div>
+  </div>
+
+  <div style="position:relative">
+    <div id="map"></div>
+    <div class="hint" id="hint">📍 地図をタップして「実家・自宅」の場所を置いてください</div>
+  </div>
+
+  <div class="panel">
+    <!-- 自分ごとカード -->
+    <div class="me g" id="meCard">
+      <div class="who" id="meWho">場所を置くと、その家の判定が出ます</div>
+      <div class="emoji" id="meEmoji">📍</div>
+      <div class="head" id="meHead">実家の場所をタップ</div>
+      <div class="msg" id="meMsg">地図で自宅・実家の位置を選んでください。</div>
+      <div class="act" id="meAct"></div>
+    </div>
+
+    <div class="facts">
+      <div><div class="big" id="fSnow">—</div><div class="lbl">積雪</div></div>
+      <div><div class="big" id="fMelt">—</div><div class="lbl">融雪(前日比)</div></div>
+      <div><div class="big" id="fScore">—</div><div class="lbl">危険スコア</div></div>
+    </div>
+
+    <div class="dateline">
+      <button class="play" id="play">▶ 冬を再生</button>
+      <span class="date" id="dateLbl">2月1日</span>
+      <input type="range" id="day" min="1" max="28" value="1">
+    </div>
+    <div class="worst" id="worst"></div>
+
+    <div class="crit">危険の基準（事故データ由来）：当日の積雪＋前日比の融雪量（気温上昇で屋根雪が緩む）＋高齢化。除雪死者の約9割が高齢者・約86%が屋根作業中。出典：気象庁 過去データ／内閣府・消防庁。</div>
+  </div>
+
+<script>
+  // ===== 実データ：福井市 2025年2月 日別 最深積雪(cm)（気象庁 過去データ）=====
+  const SNOW_FUKUI = {1:0,2:0,3:0,4:17,5:30,6:35,7:43,8:51,9:51,10:52,11:41,12:36,
+    13:31,14:29,15:26,16:22,17:16,18:19,19:29,20:35,21:36,22:39,23:39,24:46,25:36,26:30,27:27,28:22};
+
+  // 地域ごとの「高齢化率%」と「福井市に対する積雪の地形係数」（最寄りを自宅に適用）
+  const AREAS = [
+    {name:"福井市",   lat:36.064, lon:136.220, age:29, factor:1.0},
+    {name:"大野市",   lat:35.980, lon:136.487, age:37, factor:1.7},
+    {name:"勝山市",   lat:36.060, lon:136.501, age:37, factor:1.6},
+    {name:"池田町",   lat:35.918, lon:136.362, age:46, factor:1.7},
+    {name:"南越前町", lat:35.743, lon:136.208, age:40, factor:1.8},
+    {name:"越前市",   lat:35.903, lon:136.169, age:31, factor:1.1},
+    {name:"敦賀市",   lat:35.645, lon:136.066, age:31, factor:0.4},
+    {name:"小浜市",   lat:35.496, lon:135.747, age:34, factor:0.4},
+  ];
+
+  // ===== 計算 =====
+  const snowAt = (f,d) => Math.round((SNOW_FUKUI[d]||0)*f);
+  const meltAt = (f,d) => Math.max(0, snowAt(f,d-1) - snowAt(f,d));
+  function score(area,d,elderly){
+    const depthS=Math.min(1,snowAt(area.factor,d)/60);
+    const thawS =Math.min(1,meltAt(area.factor,d)/15);
+    const ageS  =Math.min(1,Math.max(0,(area.age-25)/25));
+    let s = (0.35*depthS + 0.40*thawS + 0.25*ageS)*100;
+    if(elderly && snowAt(area.factor,d)>=20) s += 10; // 屋根に上がりがちな高齢者がいる家は上振れ
+    return Math.round(Math.min(100,s));
+  }
+  const levelOf = s => s>=70?3 : s>=50?2 : s>=25?1 : 0;
+  const nearest = (lat,lon) => AREAS.reduce((b,a)=>{
+    const dd=(a.lat-lat)**2+(a.lon-lon)**2; return dd<b.dd?{a,dd}:b;
+  },{dd:1e9}).a;
+
+  // ===== 地図 =====
+  const map = L.map('map').setView([35.95,136.25], 9);
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+    {attribution:"国土地理院", maxZoom:18}).addTo(map);
+
+  let home=null, homeMarker=null;
+  map.on('click', e => placeHome(e.latlng.lat, e.latlng.lng));
+
+  function placeHome(lat,lon){
+    const area = nearest(lat,lon);
+    home = {lat,lon,area};
+    if(homeMarker) homeMarker.setLatLng([lat,lon]);
+    else homeMarker = L.circleMarker([lat,lon],{radius:14,weight:3,color:'#fff',fillOpacity:.9}).addTo(map);
+    homeMarker.bindTooltip("🏠 "+nick(), {permanent:true, direction:'top'});
+    document.getElementById('hint').style.display='none';
+    draw(Number(document.getElementById('day').value));
+  }
+
+  const nick = () => document.getElementById('nick').value.trim() || "実家";
+  const isElderly = () => document.getElementById('elderly').checked;
+
+  // ===== 自分ごとカードを描く =====
+  function draw(day){
+    document.getElementById('dateLbl').textContent = `2月${day}日`;
+    if(!home){ return; }
+
+    const snow=snowAt(home.area.factor,day), melt=meltAt(home.area.factor,day);
+    const sc=score(home.area,day,isElderly()), lv=levelOf(sc);
+
+    document.getElementById('fSnow').textContent = snow>0?snow+'cm':'なし';
+    document.getElementById('fMelt').textContent = melt>0?melt+'cm':'—';
+    document.getElementById('fScore').textContent = sc;
+
+    if(homeMarker) homeMarker.setStyle({fillColor:['#3a9d6a','#e0c020','#e08a2b','#d9534f'][lv]});
+
+    const card = document.getElementById('meCard');
+    const who  = `${nick()}（${home.area.name}の近く）`;
+    document.getElementById('meWho').textContent = who;
+
+    let cls,emoji,head,msg,acts="";
+    const callBtn = `<button class="b-call">📞 ${nick()}に電話</button>`;
+    const proBtn  = `<button class="b-pro">🧑‍🔧 業者を手配</button>`;
+
+    if(lv>=3){
+      cls='r';emoji='🛑';head='きょうは危険';
+      msg=`${nick()}が屋根に上がりやすい日。${melt>=8?'雪が緩んで滑落の危険。':''}電話して止めて、応援を。`;
+      acts=callBtn+proBtn;
+    }else if(lv===2){
+      cls='o';emoji='⚠';head='警戒';
+      msg=`屋根は避けて。${nick()}に無理をしないよう一声を。`;
+      acts=callBtn+proBtn;
+    }else if(snow>=30){
+      cls='o';emoji='🧹';head='しっかり雪かき';
+      msg=`玄関〜道路・車まわりを。${nick()}は休みながら。`;
+      acts=callBtn;
+    }else if(snow>=10){
+      cls='b';emoji='🧤';head='軽めの雪かき';
+      msg='間口だけ確保すればOK。';
+    }else if(snow>0){
+      cls='b';emoji='❄';head='うっすら';
+      msg='間口だけでOK。';
+    }else{
+      cls='g';emoji='🟢';head='きょうは大丈夫';
+      msg=`${nick()}の雪かきは不要そうです。`;
+    }
+    card.className='me '+cls;
+    document.getElementById('meEmoji').textContent=emoji;
+    document.getElementById('meHead').textContent=head;
+    document.getElementById('meMsg').textContent=msg;
+    document.getElementById('meAct').innerHTML=acts;
+    bindActs();
+  }
+
+  function bindActs(){
+    const c=document.querySelector('.b-call'); if(c) c.onclick=()=>alert(`「${nick()}」に電話をかけます（デモ）。\n「屋根に上がらないで。業者を手配したよ」と伝えましょう。`);
+    const p=document.querySelector('.b-pro');  if(p) p.onclick=()=>alert('近くの除雪業者・シルバー人材に手配リクエストを送ります（デモ）。');
+  }
+
+  // ===== 操作 =====
+  document.getElementById('day').addEventListener('input', e=>{stop();draw(Number(e.target.value));});
+  document.getElementById('nick').addEventListener('input', ()=>{ if(homeMarker) homeMarker.setTooltipContent("🏠 "+nick()); draw(Number(document.getElementById('day').value));});
+  document.getElementById('elderly').addEventListener('change', ()=>draw(Number(document.getElementById('day').value)));
+
+  let timer=null; const playBtn=document.getElementById('play');
+  function stop(){ if(timer){clearInterval(timer);timer=null;playBtn.textContent='▶ 冬を再生';} }
+  playBtn.addEventListener('click', ()=>{
+    if(!home){ alert('先に地図で実家・自宅の場所をタップしてください。'); return; }
+    if(timer){stop();return;}
+    playBtn.textContent='⏸ 停止';
+    let worst={sc:-1};
+    timer=setInterval(()=>{
+      let d=Number(document.getElementById('day').value)+1;
+      if(d>28){ d=1; showWorst(worst); worst={sc:-1}; }
+      document.getElementById('day').value=d; draw(d);
+      const sc=score(home.area,d,isElderly()); if(sc>worst.sc) worst={sc,d};
+    },550);
+  });
+  function showWorst(w){
+    if(w.sc<0) return;
+    document.getElementById('worst').textContent =
+      `この冬いちばん危険だったのは 2月${w.d}日（スコア${w.sc}）。${nick()}に電話すべき日でした。`;
+  }
+
+  // 初期：例として大野市あたりに置いておく（タップで自宅に変更できる）
+  placeHome(35.980,136.487);
+  document.getElementById('hint').textContent='📍 タップで「自分の実家・自宅」の場所に変更できます';
+  document.getElementById('hint').style.display='block';
+</script>
+</body>
+</html>

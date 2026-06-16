@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>みんなの雪、大丈夫？（見守りリスト＋見取り図）</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;}
+  body{background:#eef4fb;color:#22384f;}
+  .bar{background:#fff;padding:10px 14px;box-shadow:0 2px 8px #0003;position:relative;z-index:500;}
+  .bar h1{font-size:16px;color:#1b2f54;}
+  .bar .sub{font-size:11px;color:#6b7f97;margin-top:2px;}
+  .setup{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .setup input[type=text]{border:1px solid #cdd9e8;border-radius:8px;padding:7px 9px;font-size:13px;}
+  #who{width:120px;} #addr{flex:1;min-width:160px;}
+  .sbtn{border:none;background:#2f7fd0;color:#fff;font-weight:800;border-radius:8px;padding:7px 12px;cursor:pointer;}
+  .setup label{font-size:12px;color:#45596f;}
+  #map{height:44vh;width:100%;background:#dde6f0;}
+  .hint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:600;background:#1b2f54e6;color:#fff;font-size:12px;padding:6px 12px;border-radius:20px;pointer-events:none;text-align:center;max-width:92%;}
+  /* 見取り図パレット */
+  #palette{display:none;position:absolute;left:8px;right:8px;bottom:8px;z-index:650;background:#fffffff2;border-radius:12px;padding:8px;box-shadow:0 4px 14px #0003;}
+  #palette .ttl{font-size:11px;color:#6b7f97;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}
+  #palette .ico{display:flex;gap:6px;flex-wrap:wrap;}
+  #palette .ico button{border:1px solid #cdd9e8;background:#f7fafd;border-radius:9px;padding:6px 9px;font-size:13px;cursor:pointer;}
+  #palette .ico button.on{background:#2f7fd0;color:#fff;border-color:#2f7fd0;}
+  #done{border:none;background:#1b2f54;color:#fff;font-weight:800;border-radius:8px;padding:5px 12px;cursor:pointer;}
+  .pin{font-size:22px;text-align:center;line-height:1;filter:drop-shadow(0 1px 2px #0008);}
+  .pin small{display:block;font-size:9px;color:#fff;background:#1b2f54cc;border-radius:4px;padding:0 3px;margin-top:1px;white-space:nowrap;}
+
+  .panel{padding:12px 14px 22px;}
+  .worst{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px;font-weight:700;}
+  .dateline{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .dateline .date{font-size:16px;font-weight:800;color:#1b2f54;min-width:88px;}
+  .play{border:none;background:#1b2f54;color:#fff;font-weight:800;border-radius:9px;padding:8px 13px;cursor:pointer;}
+  input[type=range]{flex:1;}
+  .listttl{font-size:12px;color:#6b7f97;font-weight:700;margin:4px 0 8px;}
+  .row{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:0 2px 8px #0001;cursor:pointer;border-left:6px solid #ccc;}
+  .row .dot{font-size:20px;}
+  .row .info{flex:1;min-width:0;}
+  .row .info .nm{font-weight:800;font-size:14px;}
+  .row .info .meta{font-size:11px;color:#6b7f97;}
+  .row .info .vd{font-size:12.5px;font-weight:700;margin-top:2px;}
+  .row .btns{display:flex;gap:4px;}
+  .row .btns button{border:none;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer;}
+  .b-call{background:#06c755;color:#fff;} .b-pro{background:#2f7fd0;color:#fff;} .b-map{background:#eaf0f7;} .b-del{background:#eef1f5;}
+  .lv0{border-left-color:#3a9d6a;} .lv1{border-left-color:#e0c020;} .lv2{border-left-color:#e08a2b;} .lv3{border-left-color:#d9534f;}
+  .vd0{color:#2a7d54;} .vd1{color:#2f7fd0;} .vd2{color:#c47a1e;} .vd3{color:#c0392b;}
+  .empty{background:#fff;border-radius:12px;padding:20px;text-align:center;color:#6b7f97;font-size:13px;}
+  .crit{font-size:10.5px;color:#9aaabf;line-height:1.5;margin-top:10px;}
+  #depthBadge{position:absolute;left:8px;top:8px;z-index:630;background:#1b2f54d9;color:#fff;font-size:12px;font-weight:800;padding:5px 11px;border-radius:20px;pointer-events:none;}
+  /* 積雪の棒グラフ（実データ） */
+  #chart{display:flex;align-items:flex-end;gap:2px;height:100px;background:#fff;border-radius:12px;padding:10px 8px 4px;box-shadow:0 2px 8px #0001;margin-bottom:12px;}
+  .b2col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;cursor:pointer;height:100%;}
+  .b2{width:78%;border-radius:2px 2px 0 0;min-height:1px;transition:height .2s;}
+  .b2lbl{font-size:8px;color:#9aaabf;margin-top:2px;height:10px;}
+  .b2col.cur .b2{outline:2px solid #1b2f54;outline-offset:1px;}
+  .b2col.cur .b2lbl{color:#1b2f54;font-weight:800;}
+  /* 現地ストリートビュー */
+  #svpanel{background:#fff;border-radius:12px;padding:8px 10px 10px;margin-bottom:12px;box-shadow:0 2px 8px #0001;}
+  .svttl{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;color:#1b2f54;margin-bottom:6px;}
+  .svttl a{font-size:11px;color:#2f7fd0;text-decoration:none;}
+  .svbtn{display:block;text-align:center;background:#2f7fd0;color:#fff;font-weight:800;padding:12px;border-radius:10px;text-decoration:none;}
+  .svnote{font-size:10.5px;color:#9aaabf;margin-top:6px;line-height:1.5;}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>🏠 みんなの雪、大丈夫？</h1>
+    <div class="sub">実家・兄弟・友だちを複数登録 → きょう一番危ない家／各家の見取り図も作れる｜2025年2月の実データ</div>
+    <div class="setup">
+      <input type="text" id="who" placeholder="名前（例：実家／兄／友だち）">
+      <input type="text" id="addr" placeholder="🔍 住所で追加（例：福井県大野市春日）">
+      <button class="sbtn" id="go">＋追加</button>
+      <label><input type="checkbox" id="elderly" checked> 高齢の家族がいる前提</label>
+    </div>
+  </div>
+
+  <div style="position:relative">
+    <div id="map"></div>
+    <div id="depthBadge">❄ 福井 0cm</div>
+    <div class="hint" id="hint">📍 名前を入れて「住所で追加」、または地図タップで家を追加</div>
+    <div id="palette">
+      <div class="ttl"><span id="palName">見取り図：置くものを選んで地図をタップ（アイコンはドラッグ移動／ダブルクリックで削除）</span><button id="done">✓ 完了</button></div>
+      <div class="ico" id="palIcons"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="svpanel">
+      <div class="svttl"><span id="svName">📷 現地の見た目</span></div>
+      <a id="svOpen" class="svbtn" target="_blank" rel="noopener">📷 選んだ家の現地をストリートビューで見る（新しいタブ）↗</a>
+      <div class="svnote">※Googleの仕様変更で「埋め込み」はキー必須に。ここはキー不要で本物のストリートビューを新しいタブで開きます。撮影時期により雪がないことや、地域により未対応の道もあります。リストの行をタップでその家に切替。</div>
+    </div>
+
+    <div class="worst" id="worst" style="display:none"></div>
+    <div class="dateline">
+      <button class="play" id="play">▶ 冬を再生</button>
+      <span class="date" id="dateLbl">2月1日</span>
+      <input type="range" id="day" min="1" max="28" value="1">
+    </div>
+    <div class="listttl" id="chartTitle"></div>
+    <div id="chart"></div>
+    <div class="listttl">見守りリスト（危険な順）</div>
+    <div id="list"></div>
+    <div class="crit">危険の基準：当日の積雪＋前日比の融雪量（気温上昇で屋根雪が緩む）＋高齢化。出典：気象庁 過去データ／内閣府・消防庁。航空写真・住所検索＝国土地理院（無料）。</div>
+  </div>
+
+<script>
+  const SNOW_FUKUI={1:0,2:0,3:0,4:17,5:30,6:35,7:43,8:51,9:51,10:52,11:41,12:36,13:31,14:29,15:26,16:22,17:16,18:19,19:29,20:35,21:36,22:39,23:39,24:46,25:36,26:30,27:27,28:22};
+  const AREAS=[
+    {name:"福井市",lat:36.064,lon:136.220,age:29,factor:1.0},
+    {name:"大野市",lat:35.980,lon:136.487,age:37,factor:1.7},
+    {name:"勝山市",lat:36.060,lon:136.501,age:37,factor:1.6},
+    {name:"池田町",lat:35.918,lon:136.362,age:46,factor:1.7},
+    {name:"南越前町",lat:35.743,lon:136.208,age:40,factor:1.8},
+    {name:"越前市",lat:35.903,lon:136.169,age:31,factor:1.1},
+    {name:"敦賀市",lat:35.645,lon:136.066,age:31,factor:0.4},
+    {name:"小浜市",lat:35.496,lon:135.747,age:34,factor:0.4},
+  ];
+  const snowAt=(f,d)=>Math.round((SNOW_FUKUI[d]||0)*f);
+  const meltAt=(f,d)=>Math.max(0,snowAt(f,d-1)-snowAt(f,d));
+  function score(a,d,eld){
+    const depthS=Math.min(1,snowAt(a.factor,d)/60),thawS=Math.min(1,meltAt(a.factor,d)/15),ageS=Math.min(1,Math.max(0,(a.age-25)/25));
+    let s=(0.35*depthS+0.40*thawS+0.25*ageS)*100; if(eld&&snowAt(a.factor,d)>=20)s+=10; return Math.round(Math.min(100,s));
+  }
+  const levelOf=s=>s>=70?3:s>=50?2:s>=25?1:0;
+  const COLORS=['#3a9d6a','#e0c020','#e08a2b','#d9534f'];
+  const nearest=(lat,lon)=>AREAS.reduce((b,a)=>{const dd=(a.lat-lat)**2+(a.lon-lon)**2;return dd<b.dd?{a,dd}:b;},{dd:1e9}).a;
+  const isEld=()=>document.getElementById('elderly').checked;
+  function verdict(snow,melt,lv){
+    if(lv>=3) return {t:`🛑 危険：屋根に上がりやすい日。電話して止めて`,c:3};
+    if(lv===2) return {t:`⚠ 警戒：屋根は避けて。一声を`,c:2};
+    if(snow>=30) return {t:`🧹 しっかり雪かき`,c:1};
+    if(snow>=10) return {t:`🧤 軽めの雪かき`,c:1};
+    if(snow>0) return {t:`❄ うっすら（間口だけ）`,c:1};
+    return {t:`🟢 きょうは大丈夫`,c:0};
+  }
+
+  // 地図
+  const photo=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{attribution:"国土地理院（航空写真）",maxNativeZoom:18,maxZoom:19});
+  const pale =L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{attribution:"国土地理院",maxNativeZoom:18,maxZoom:19});
+  const map=L.map('map',{layers:[photo]}).setView([35.98,136.45],11);
+  L.control.layers({"航空写真":photo,"地図":pale}).addTo(map);
+
+  let homes=[]; let nextId=1;
+  let editHome=null;      // 見取り図モード中の家
+  let pendingIcon=null;   // 配置待ちのアイコン
+
+  // 地図クリック：見取り図モードならアイコン配置、通常モードなら家を追加
+  map.on('click',e=>{
+    if(editHome){ if(pendingIcon) dropIcon(editHome, e.latlng.lat, e.latlng.lng, pendingIcon.emoji, pendingIcon.label); }
+    else addHome(e.latlng.lat,e.latlng.lng);
+  });
+
+  function addHome(lat,lon,name){
+    const nm=(name||document.getElementById('who').value.trim()||("見守り先"+nextId));
+    const h={id:nextId++,name:nm,lat,lon,area:nearest(lat,lon),layout:[]};
+    h.marker=L.circleMarker([lat,lon],{radius:13,weight:3,color:'#fff',fillOpacity:.9}).addTo(map);
+    h.marker.on('click',()=>map.panTo([lat,lon]));
+    homes.push(h);
+    document.getElementById('hint').style.display='none';
+    document.getElementById('who').value='';
+    draw(curDay());
+  }
+  function removeHome(id){
+    const i=homes.findIndex(h=>h.id===id);
+    if(i>=0){ map.removeLayer(homes[i].marker); homes[i].layout.forEach(o=>map.removeLayer(o.marker)); homes.splice(i,1); draw(curDay()); }
+  }
+
+  async function search(){
+    const q=document.getElementById('addr').value.trim(); if(!q)return;
+    try{
+      const res=await fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q="+encodeURIComponent(q));
+      const arr=await res.json();
+      if(!arr.length){ alert("住所が見つかりません。市区町村＋町名で試してください。"); return; }
+      const [lon,lat]=arr[0].geometry.coordinates;
+      map.setView([lat,lon],16); addHome(lat,lon); document.getElementById('addr').value='';
+    }catch(e){ alert("検索に失敗（通信/CORS）。地図タップで追加してください。"); }
+  }
+  document.getElementById('go').addEventListener('click',search);
+  document.getElementById('addr').addEventListener('keydown',e=>{if(e.key==='Enter')search();});
+
+  // ===== 見取り図モード =====
+  const ICONS=[{emoji:'🚗',label:'車'},{emoji:'🚪',label:'玄関'},{emoji:'💧',label:'水道'},{emoji:'❄️',label:'室外機'},{emoji:'⬇️',label:'排雪OK'},{emoji:'🚫',label:'危険'}];
+  const palette=document.getElementById('palette');
+  // パレットのボタン生成
+  document.getElementById('palIcons').innerHTML=ICONS.map((ic,i)=>`<button data-i="${i}">${ic.emoji} ${ic.label}</button>`).join('');
+  document.querySelectorAll('#palIcons button').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('#palIcons button').forEach(x=>x.classList.remove('on'));
+      const ic=ICONS[Number(b.dataset.i)];
+      if(pendingIcon&&pendingIcon.label===ic.label){ pendingIcon=null; } // もう一度押すと解除
+      else { pendingIcon=ic; b.classList.add('on'); }
+    });
+  });
+  document.getElementById('done').addEventListener('click',exitEdit);
+
+  function enterEdit(h){
+    editHome=h; pendingIcon=null;
+    document.querySelectorAll('#palIcons button').forEach(x=>x.classList.remove('on'));
+    photo.addTo(map); map.setView([h.lat,h.lon],19); // 航空写真で家にズーム
+    palette.style.display='block';
+    document.getElementById('palName').textContent=`「${h.name}」の見取り図：置くものを選んで地図をタップ`;
+    document.getElementById('hint').style.display='none';
+  }
+  function exitEdit(){ editHome=null; pendingIcon=null; palette.style.display='none'; }
+
+  function dropIcon(h,lat,lon,emoji,label){
+    const icon=L.divIcon({className:'',html:`<div class="pin">${emoji}<small>${label}</small></div>`,iconSize:[40,40],iconAnchor:[20,20]});
+    const m=L.marker([lat,lon],{icon,draggable:true}).addTo(map);
+    m.on('dblclick',ev=>{ L.DomEvent.stop(ev); map.removeLayer(m); h.layout=h.layout.filter(o=>o.marker!==m); });
+    h.layout.push({emoji,label,marker:m});
+  }
+
+  const curDay=()=>Number(document.getElementById('day').value);
+
+  // ===== 現地ストリートビュー（Google・キー不要の埋め込み）=====
+  const svUrl  =(lat,lon)=>`https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lon}&cbp=11,0,0,0,0&output=svembed`;
+  const svOpen =(lat,lon)=>`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+  function showStreetView(h){
+    document.getElementById('svName').textContent=`📷 ${h.name}の現地`;
+    const a=document.getElementById('svOpen');
+    a.href=svOpen(h.lat,h.lon);
+    a.textContent=`📷 ${h.name}の現地をストリートビューで見る（新しいタブ）↗`;
+    selectedHome=h; renderChart();
+  }
+
+  // ===== 雪の見える化（実データの棒グラフ）=====
+  function updateSnowVisual(day){
+    const base=SNOW_FUKUI[day]||0, prev=SNOW_FUKUI[day-1]||0, fall=Math.max(0,base-prev);
+    document.getElementById('depthBadge').textContent = `❄ 福井 ${base}cm` + (fall>0?`（+${fall}）`:'');
+  }
+  let selectedHome=null;
+  function renderChart(){
+    const wrap=document.getElementById('chart'), ttl=document.getElementById('chartTitle');
+    if(!selectedHome){ wrap.innerHTML=''; ttl.textContent=''; return; }
+    const h=selectedHome, eld=isEld(), cur=curDay();
+    let max=1; for(let d=1;d<=28;d++) max=Math.max(max,snowAt(h.area.factor,d));
+    ttl.textContent=`📊 ${h.name}（${h.area.name}）の積雪 ― 2025年2月（棒をタップで日付移動）`;
+    let html='';
+    for(let d=1;d<=28;d++){
+      const sn=snowAt(h.area.factor,d), lv=levelOf(score(h.area,d,eld)), hpx=Math.round(sn/max*80);
+      html+=`<div class="b2col${d===cur?' cur':''}" data-d="${d}" title="2/${d} ${sn}cm"><div class="b2" style="height:${hpx}px;background:${COLORS[lv]}"></div><div class="b2lbl">${(d%5===0||d===1)?d:''}</div></div>`;
+    }
+    wrap.innerHTML=html;
+    wrap.querySelectorAll('.b2col').forEach(c=>c.addEventListener('click',()=>{stop();const d=Number(c.dataset.d);document.getElementById('day').value=d;draw(d);}));
+  }
+
+  function draw(day){
+    document.getElementById('dateLbl').textContent=`2月${day}日`;
+    updateSnowVisual(day);
+    renderChart();
+    const eld=isEld();
+    const rows=homes.map(h=>{
+      const snow=snowAt(h.area.factor,day),melt=meltAt(h.area.factor,day),sc=score(h.area,day,eld),lv=levelOf(sc);
+      h.marker.setStyle({fillColor:COLORS[lv]});
+      h.marker.bindTooltip(h.name,{permanent:false});
+      return {h,snow,melt,sc,lv,v:verdict(snow,melt,lv)};
+    }).sort((a,b)=>b.sc-a.sc);
+
+    const list=document.getElementById('list');
+    if(!rows.length){ list.innerHTML='<div class="empty">まだ登録がありません。名前を入れて住所で追加、または地図をタップ。</div>'; document.getElementById('worst').style.display='none'; return; }
+    list.innerHTML=rows.map(r=>`
+      <div class="row lv${r.lv}" data-id="${r.h.id}">
+        <span class="dot">${['🟢','🟡','🟠','🔴'][r.lv]}</span>
+        <div class="info">
+          <div class="nm">${r.h.name}</div>
+          <div class="meta">${r.h.area.name}の近く ・ 積雪${r.snow>0?r.snow+'cm':'なし'}${r.melt>0?' ・融雪'+r.melt+'cm':''} ・ スコア${r.sc}${r.h.layout.length?' ・🗺'+r.h.layout.length:''}</div>
+          <div class="vd vd${r.v.c}">${r.v.t}</div>
+        </div>
+        <div class="btns">
+          <button class="b-call" title="電話">📞</button>
+          <button class="b-pro" title="業者手配">🧑‍🔧</button>
+          <button class="b-map" title="見取り図">🗺</button>
+          <button class="b-del" title="削除">🗑</button>
+        </div>
+      </div>`).join('');
+
+    list.querySelectorAll('.row').forEach(el=>{
+      const id=Number(el.dataset.id); const h=homes.find(x=>x.id===id);
+      el.addEventListener('click',()=>{ map.panTo([h.lat,h.lon]); showStreetView(h); });
+      el.querySelector('.b-call').addEventListener('click',ev=>{ev.stopPropagation();alert(`「${h.name}」に電話（デモ）。「屋根に上がらないで。業者を手配したよ」と伝えましょう。`);});
+      el.querySelector('.b-pro').addEventListener('click',ev=>{ev.stopPropagation();alert(`「${h.name}」の近くの除雪業者・シルバー人材へ手配（デモ）。`);});
+      el.querySelector('.b-map').addEventListener('click',ev=>{ev.stopPropagation();enterEdit(h);});
+      el.querySelector('.b-del').addEventListener('click',ev=>{ev.stopPropagation();removeHome(id);});
+    });
+
+    const top=rows[0], w=document.getElementById('worst');
+    w.style.display='block';
+    if(top.lv>=2){ w.style.background='#fbe7e6'; w.style.color='#c0392b';
+      w.innerHTML=`🚨 きょう最優先：<b>${top.h.name}</b>（${top.h.area.name}・スコア${top.sc}）→ まず電話を`;
+    }else{ w.style.background='#e9f6ee'; w.style.color='#2a7d54';
+      w.innerHTML=`🟢 きょうは大きな危険なし（最大：${top.h.name} スコア${top.sc}）`;
+    }
+  }
+
+  document.getElementById('day').addEventListener('input',()=>{stop();draw(curDay());});
+  document.getElementById('elderly').addEventListener('change',()=>draw(curDay()));
+  let timer=null;const playBtn=document.getElementById('play');
+  function stop(){if(timer){clearInterval(timer);timer=null;playBtn.textContent='▶ 冬を再生';}}
+  playBtn.addEventListener('click',()=>{
+    if(!homes.length){alert('先に家を追加してください。');return;}
+    if(timer){stop();return;}
+    playBtn.textContent='⏸ 停止';
+    timer=setInterval(()=>{ let d=curDay()+1; if(d>28)d=1; document.getElementById('day').value=d; draw(d); },550);
+  });
+
+  // 初期サンプル
+  addHome(35.980,136.487,'実家');
+  addHome(36.060,136.501,'兄');
+  addHome(36.064,136.220,'友だち');
+  draw(1);
+  showStreetView(homes[0]); // 初期は実家の現地を表示
+</script>
+</body>
+</html>
